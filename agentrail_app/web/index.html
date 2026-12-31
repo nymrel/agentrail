@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nymrel AgentRail — 7-in-1 Transactional Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">AR</div>
+        <div>
+          <h1>Nymrel AgentRail Studio</h1>
+          <p class="sub">ACID Multi-SaaS + CoW Files · Presence Human Gate · 1-Click UndoRail · &lt;1ms Fast Path · RFC 6962 Merkle Log</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="pill amber" id="disclosure-pill">SYNTHETIC MOCK SANDBOX · ZERO LIVE EXTERNAL CALLS</span>
+        <span class="pill green" id="wal-pill">SQLITE WAL · ONLINE</span>
+        <button type="button" class="btn-ghost" id="btn-reset">Reset Sandbox</button>
+      </div>
+    </header>
+
+    <section class="kpis" aria-label="Live Runtime Metrics">
+      <article class="kpi">
+        <div class="kpi-label">MERKLE ROOT</div>
+        <div class="kpi-val c-cyan mono" id="kpi-merkle-root">loading...</div>
+        <div class="kpi-sub mono" id="kpi-merkle-sub">RFC 6962 SHA-256</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">RECEIPTS VERIFIED</div>
+        <div class="kpi-val c-green mono" id="kpi-receipts">0</div>
+        <div class="kpi-sub" id="kpi-receipts-sub">Append-only ActionReceipts</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">STAGED DELTA</div>
+        <div class="kpi-val c-amber mono" id="kpi-staged-delta">$0.00</div>
+        <div class="kpi-sub" id="kpi-staged-sub">0 SaaS ops · 0 CoW files</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">FAST-PATH LATENCY</div>
+        <div class="kpi-val c-cyan mono" id="kpi-fastpath-latency">Ready</div>
+        <div class="kpi-sub" id="kpi-fastpath-sub">$0.00 · 0 tokens · TraceForge</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">POLICY BLOCKS</div>
+        <div class="kpi-val c-red mono" id="kpi-policy-blocks">0</div>
+        <div class="kpi-sub" id="kpi-policy-sub">Fail-closed · 0 secret echoes</div>
+      </article>
+    </section>
+
+    <div class="banner" id="status-banner" role="status" aria-live="polite">
+      Ready. Click <strong>Stage 6-Step SaaS + CoW Files</strong> to begin a zero-live-write transaction, or run a live <strong>Policy Attack Probe</strong>.
+    </div>
+
+    <main class="grid-2x2">
+      <!-- PANEL 1: CoW Stage & Policy Guard -->
+      <section class="card" aria-labelledby="panel1-title">
+        <div class="card-head">
+          <div>
+            <span class="step-tag">STEP 01 · PERMITMESH + SANDSTORM + SHADOWBRANCH</span>
+            <h2 id="panel1-title">1. CoW Stage &amp; Policy Guard</h2>
+          </div>
+          <span class="pill" id="stage-status-pill">IDLE</span>
+        </div>
+        <p class="card-desc">
+          Stage a 6-step synthetic Multi-SaaS rescue plan (<code>-$360.00</code>) plus local CoW <code>config.json</code> &amp; threshold diffs with zero live mutations, or test fail-closed secret/traversal/SQL refusals.
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-stage-all">Stage 6-Step SaaS + CoW Files</button>
+          <button type="button" class="btn-red" id="btn-policy-attack">Run Policy Attack Probe</button>
+        </div>
+        <div class="mini-grid" id="stage-meta">
+          <div class="kv"><span class="kv-k">Active Branch</span><span class="kv-v mono" id="meta-branch-id">—</span></div>
+          <div class="kv"><span class="kv-k">Drift Class</span><span class="kv-v mono" id="meta-drift-class">—</span></div>
+          <div class="kv"><span class="kv-k">plan_digest</span><span class="kv-v mono" id="meta-plan-digest">—</span></div>
+          <div class="kv"><span class="kv-k">preview_sha256</span><span class="kv-v mono" id="meta-preview-sha">—</span></div>
+        </div>
+        <div class="scroll-box" id="stage-output" aria-label="Staged Diff and Policy Output">
+          <p class="empty-msg">No staged branch or policy probes yet.</p>
+        </div>
+      </section>
+
+      <!-- PANEL 2: Presence Human Gate -->
+      <section class="card" aria-labelledby="panel2-title">
+        <div class="card-head">
+          <div>
+            <span class="step-tag">STEP 02 · HUMANGATE MOBILE PRESENCE</span>
+            <h2 id="panel2-title">2. Presence Human Gate</h2>
+          </div>
+          <span class="pill" id="gate-status-pill">LOCKED</span>
+        </div>
+        <p class="card-desc">
+          Buzz a human operator with a single-use <code>/h/&lt;token&gt;</code> Mobile Pager link cryptographically bound to <code>preview_sha256</code>. Autonomous <code>auto_approve=True</code> is unconditionally refused (HTTP 403).
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn-cyan" id="btn-open-gate">Buzz Human (/h/token)</button>
+          <button type="button" class="btn-amber" id="btn-auto-approve-test">Test auto_approve=True (403)</button>
+          <button type="button" class="btn-green" id="btn-approve-gate">Approve as Human</button>
+        </div>
+        <div class="pager-callout" id="pager-link-box">
+          <div class="kv-k">Mobile Tap-to-Approve Pager Link</div>
+          <a class="pager-link mono" id="pager-link" href="#" target="_blank" rel="noopener noreferrer">Open a gate to generate /h/&lt;token&gt;</a>
+        </div>
+        <div class="scroll-box" id="gate-output" aria-label="Human Gate Output">
+          <p class="empty-msg">Stage a branch first, then click Buzz Human to mint a single-use mobile approval token.</p>
+        </div>
+      </section>
+
+      <!-- PANEL 3: Commit, 1-Click UndoRail & <1ms Fast Path -->
+      <section class="card" aria-labelledby="panel3-title">
+        <div class="card-head">
+          <div>
+            <span class="step-tag">STEP 03 · UNDORAIL + TRACEFORGE JIT</span>
+            <h2 id="panel3-title">3. Commit, 1-Click UndoRail &amp; &lt;1ms Fast Path</h2>
+          </div>
+          <span class="pill" id="commit-status-pill">STANDBY</span>
+        </div>
+        <p class="card-desc">
+          Execute two-phase CAS commit (Phase 1 SaaS + CoW files, then Phase 2 external), unwind via 1-click UndoRail with honest residual disclosure, and run TraceForge <code>&lt;1ms / $0.00</code> compiled read-only fast paths.
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn-green" id="btn-commit">Commit 2-Phase CAS</button>
+          <button type="button" class="btn-red" id="btn-undo">1-Click UndoRail</button>
+        </div>
+        <div class="divider"></div>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="btn-compile-fastpath">Compile Fast Path</button>
+          <button type="button" class="btn-cyan" id="btn-exec-fastpath">Run &lt;1ms Fast Path</button>
+          <button type="button" class="btn-amber" id="btn-drift-fastpath">Trigger Drift Breaker</button>
+        </div>
+        <div class="scroll-box" id="exec-output" aria-label="Commit, UndoRail, and Fast-Path Output">
+          <p class="empty-msg">Approve the pending gate to commit &amp; unwind, or compile &amp; run TraceForge immediately.</p>
+        </div>
+      </section>
+
+      <!-- PANEL 4: RFC 6962 Merkle Proof & Live SVG Badge -->
+      <section class="card" aria-labelledby="panel4-title">
+        <div class="card-head">
+          <div>
+            <span class="step-tag">STEP 04 · PROOFCHAIN RFC 6962 VERIFIER</span>
+            <h2 id="panel4-title">4. RFC 6962 Merkle Proof &amp; Live SVG Badge</h2>
+          </div>
+          <span class="pill green" id="merkle-status-pill">VERIFIED</span>
+        </div>
+        <p class="card-desc">
+          Every action emits a canonical RFC 8785 <code>ActionReceipt</code> committed to SQLite WAL. Click any receipt below to inspect its inclusion proof path and sandboxed SVG attestation badge.
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn-green" id="btn-verify-merkle">Verify Selected Merkle Proof</button>
+        </div>
+        <div class="merkle-split">
+          <div class="receipt-list" id="receipt-list" aria-label="Merkle Receipt Ledger">
+            <p class="empty-msg">No receipts recorded yet.</p>
+          </div>
+          <div class="proof-pane" id="proof-pane">
+            <div class="badge-frame" id="badge-frame">
+              <img id="merkle-badge-img" class="badge-img hidden" alt="RFC 6962 Verification Badge" />
+              <p class="empty-msg" id="badge-placeholder">Select a receipt or click Verify to render the live sandboxed SVG badge.</p>
+            </div>
+            <div class="proof-details mono" id="proof-details"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

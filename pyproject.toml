@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nymrel-agentrail"
+version = "1.0.0"
+description = "ACID Transactions, Copy-on-Write Sandbox, Mobile Human Approval, RFC 6962 Merkle Proofs & <1ms Fast-Path Runtime for AI Agent Actions."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Nymrel / JalenBuilds LLC", email = "opensource@nymrel.com" },
+]
+keywords = [
+    "ai-agents",
+    "agent-runtime",
+    "transactions",
+    "copy-on-write",
+    "human-in-the-loop",
+    "merkle-proof",
+    "rfc6962",
+    "mcp",
+    "undo",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://nymrel.github.io/agentrail/"
+Repository = "https://github.com/nymrel/agentrail"
+Issues = "https://github.com/nymrel/agentrail/issues"
+Security = "https://github.com/nymrel/agentrail/blob/main/SECURITY.md"
+
+[project.scripts]
+agentrail = "agentrail_app.__main__:main"
+agentrail-server = "agentrail_app.server:main"
+agentrail-mcp = "agentrail_app.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["agentrail_app*"]
+
+[tool.setuptools.package-data]
+agentrail_app = ["web/*"]

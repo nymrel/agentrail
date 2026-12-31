@@ -1,0 +1,21 @@
+{
+  "name": "@nymrel/agentrail",
+  "version": "1.0.0",
+  "description": "Zero-dependency Node 20+ ESM SDK and offline RFC 8785 / RFC 6962 Merkle proof verifier for Nymrel AgentRail.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./agentrail-client.mjs",
+  "exports": {
+    ".": "./agentrail-client.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "homepage": "https://nymrel.github.io/agentrail/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nymrel/agentrail.git",
+    "directory": "sdk/node"
+  },
+  "dependencies": {}
+}

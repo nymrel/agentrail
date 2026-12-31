@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nymrel AgentRail — Mobile Human Approval Pager</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="pager-shell">
+    <section class="pager-card" aria-labelledby="pager-heading">
+      <div class="pager-title-row">
+        <div>
+          <span class="step-tag">NYMREL AGENTRAIL · HUMANGATE PAGER</span>
+          <h1 id="pager-heading">Tap-to-Approve Action</h1>
+        </div>
+        <span class="pill amber" id="pager-status-pill">LOADING</span>
+      </div>
+
+      <span class="pill amber">SYNTHETIC MOCK SANDBOX · ZERO LIVE EXTERNAL CALLS</span>
+
+      <div class="banner" id="pager-banner" role="status" aria-live="polite">
+        Loading pending approval token...
+      </div>
+
+      <div class="kv">
+        <span class="kv-k">Net Financial Delta (USD)</span>
+        <div class="pager-amount" id="pager-usd">$0.00</div>
+        <div class="row-meta" id="pager-summary">—</div>
+      </div>
+
+      <div class="mini-grid">
+        <div class="kv">
+          <span class="kv-k">Branch ID</span>
+          <span class="kv-v mono" id="pager-branch">—</span>
+        </div>
+        <div class="kv">
+          <span class="kv-k">Gate ID</span>
+          <span class="kv-v mono" id="pager-gate-id">—</span>
+        </div>
+        <div class="kv">
+          <span class="kv-k">plan_digest</span>
+          <span class="kv-v mono" id="pager-plan-digest">—</span>
+        </div>
+        <div class="kv">
+          <span class="kv-k">preview_sha256</span>
+          <span class="kv-v mono" id="pager-preview-sha">—</span>
+        </div>
+      </div>
+
+      <div class="kv">
+        <span class="kv-k">Reason</span>
+        <div class="row-meta" id="pager-reason">—</div>
+      </div>
+
+      <div>
+        <label class="pager-field-label" for="pager-approver">Human Approver Identity</label>
+        <input class="pager-input" id="pager-approver" type="text" value="mobile_operator" autocomplete="off" />
+      </div>
+
+      <div>
+        <label class="pager-field-label" for="pager-quote">Approval / Rejection Note</label>
+        <input class="pager-input" id="pager-quote" type="text" value="Verified exact preview_sha256 on mobile pager" autocomplete="off" />
+      </div>
+
+      <div class="pager-actions">
+        <button type="button" class="btn-green pager-tap-btn" id="pager-btn-approve">Approve Action</button>
+        <button type="button" class="btn-red pager-tap-btn" id="pager-btn-reject">Reject Action</button>
+      </div>
+
+      <button type="button" class="btn-amber pager-full-btn" id="pager-btn-auto-approve">
+        Test auto_approve=True Refusal (403)
+      </button>
+
+      <div class="kv">
+        <span class="kv-k">Back to Studio</span>
+        <a class="pager-link" href="/">Open AgentRail Web Studio</a>
+      </div>
+    </section>
+  </main>
+  <script src="/pager.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+"""Nymrel AgentRail zero-dependency Python 3.11+ stdlib core engine."""
+
+from .canonical import (
+    canonical_json_bytes,
+    canonical_json_str,
+    sha256_canonical,
+    sha256_hex,
+)
+from .cow_files import (
+    CoWFileEngine,
+    CoWFileError,
+    ObjectStore,
+    compute_workspace_tree_hash,
+)
+from .fastpath import (
+    FastPathCompiler,
+    FastPathError,
+    validate_strict_schema,
+)
+from .gate import (
+    REDACTED_KEYS,
+    GateError,
+    HumanGateManager,
+)
+from .merkle import (
+    EMPTY_TREE_ROOT,
+    LEAF_PREFIX,
+    NODE_PREFIX,
+    MerkleLog,
+    ReceiptEntry,
+    hash_children,
+    hash_leaf,
+    render_verification_badge_svg,
+)
+from .policy import (
+    CommandGuard,
+    GuardResult,
+    PathSandbox,
+    PermitContract,
+    PolicyDecision,
+    PolicyEngine,
+    SecretExfiltrationGuard,
+    SecretScanResult,
+    is_path_redirect,
+    redact_secret_token,
+)
+from .saas_branch import (
+    DRIFT_CLEAN,
+    DRIFT_CONFLICTING,
+    DRIFT_DELETED_UPSTREAM,
+    DRIFT_NON_CONFLICTING,
+    DRIFT_READ_PRECONDITION,
+    SYNTHETIC_SYSTEMS,
+    SaaSBranchEngine,
+    SaaSBranchError,
+)
+from .service import (
+    AGENTRAIL_VERSION,
+    BUNDLE_SCHEMA,
+    RECEIPT_SCHEMA,
+    AgentRailService,
+    ServiceError,
+)
+
+__all__ = [
+    "AGENTRAIL_VERSION",
+    "AgentRailService",
+    "BUNDLE_SCHEMA",
+    "CommandGuard",
+    "CoWFileEngine",
+    "CoWFileError",
+    "DRIFT_CLEAN",
+    "DRIFT_CONFLICTING",
+    "DRIFT_DELETED_UPSTREAM",
+    "DRIFT_NON_CONFLICTING",
+    "DRIFT_READ_PRECONDITION",
+    "EMPTY_TREE_ROOT",
+    "FastPathCompiler",
+    "FastPathError",
+    "GateError",
+    "GuardResult",
+    "HumanGateManager",
+    "LEAF_PREFIX",
+    "MerkleLog",
+    "NODE_PREFIX",
+    "ObjectStore",
+    "PathSandbox",
+    "PermitContract",
+    "PolicyDecision",
+    "PolicyEngine",
+    "RECEIPT_SCHEMA",
+    "REDACTED_KEYS",
+    "ReceiptEntry",
+    "SYNTHETIC_SYSTEMS",
+    "SaaSBranchEngine",
+    "SaaSBranchError",
+    "SecretExfiltrationGuard",
+    "SecretScanResult",
+    "ServiceError",
+    "canonical_json_bytes",
+    "canonical_json_str",
+    "compute_workspace_tree_hash",
+    "hash_children",
+    "hash_leaf",
+    "is_path_redirect",
+    "redact_secret_token",
+    "render_verification_badge_svg",
+    "sha256_canonical",
+    "sha256_hex",
+    "validate_strict_schema",
+]

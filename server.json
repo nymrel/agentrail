@@ -1,0 +1,52 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nymrel/agentrail",
+  "title": "Nymrel AgentRail",
+  "description": "ACID Transactions, Copy-on-Write Sandbox, Mobile Human Approval, RFC 6962 Merkle Proofs & <1ms Fast-Path Runtime for AI Agent Actions.",
+  "version": "1.0.0",
+  "repository": {
+    "url": "https://github.com/nymrel/agentrail",
+    "source": "github"
+  },
+  "websiteUrl": "https://nymrel.github.io/agentrail/",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "nymrel-agentrail",
+      "version": "1.0.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--data-dir",
+          "description": "Directory for SQLite WAL transaction state, CoW file sandbox, and RFC 6962 Merkle receipt store",
+          "default": ".agentrail-data",
+          "isRequired": false
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "AGENTRAIL_DATA_DIR",
+          "description": "Optional override directory for SQLite WAL storage and local CoW sandbox root",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "tools": [
+    "agentrail_policy_check",
+    "agentrail_stage_saas",
+    "agentrail_stage_files",
+    "agentrail_preview_diff",
+    "agentrail_open_human_gate",
+    "agentrail_resolve_human_gate",
+    "agentrail_commit",
+    "agentrail_undo",
+    "agentrail_compile_fastpath",
+    "agentrail_verify_merkle_proof"
+  ]
+}
