@@ -5,7 +5,7 @@ caps frames strictly at 1 MiB (1,048,576 bytes), and returns clean JSON-RPC `-32
 Parse Error without crashing on negative, non-integer, or oversized `Content-Length`
 headers, invalid UTF-8 bytes, or malformed JSON.
 
-Exposes all 10 canonical tools declared in `server.json`:
+Exposes all 14 canonical tools declared in `server.json`:
   1. agentrail_policy_check
   2. agentrail_stage_saas
   3. agentrail_stage_files
@@ -16,6 +16,10 @@ Exposes all 10 canonical tools declared in `server.json`:
   8. agentrail_undo
   9. agentrail_compile_fastpath
   10. agentrail_verify_merkle_proof
+  11. agentrail_checkpoint_create
+  12. agentrail_checkpoint_diff
+  13. agentrail_checkpoint_rollback
+  14. agentrail_recover_journal
 """
 
 from __future__ import annotations
@@ -251,6 +255,63 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "agentrail_checkpoint_create",
+        "description": (
+            "Snapshot the live workspace into the content-addressed SHA-256 ObjectStore "
+            "and emit an RFC 6962 Merkle ActionReceipt for instant multi-file rollback."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "label": {"type": "string", "default": "", "description": "Optional human-readable checkpoint label"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "agentrail_checkpoint_diff",
+        "description": (
+            "Dry-run unified diff preview comparing the current live workspace against a "
+            "saved checkpoint with zero disk mutations."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "checkpoint_id": {"type": "string", "description": "Target checkpoint ID"},
+            },
+            "required": ["checkpoint_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "agentrail_checkpoint_rollback",
+        "description": (
+            "Atomically roll back all workspace changes to a saved checkpoint via a durable "
+            "crash-recovery WAL journal, SHA-256 tree hash verification, and RFC 6962 receipt."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "checkpoint_id": {"type": "string", "description": "Target checkpoint ID to restore"},
+                "dry_run": {"type": "boolean", "default": False, "description": "If true, preview diff with 0 disk writes"},
+            },
+            "required": ["checkpoint_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "agentrail_recover_journal",
+        "description": (
+            "Replay any incomplete crash-recovery WAL journals left behind by an interrupted "
+            "commit or rollback and verify the restored SHA-256 workspace tree hash."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -394,6 +455,24 @@ class AgentRailMCPServer:
                 expected_root=expected_root,
             )
             return {**proof_data, "verification": verification, "verified": verification["verified"]}
+
+        if name == "agentrail_checkpoint_create":
+            return svc.create_checkpoint(label=str(args.get("label", "")))
+
+        if name == "agentrail_checkpoint_diff":
+            checkpoint_id = str(args.get("checkpoint_id", "")).strip()
+            if not checkpoint_id:
+                raise ServiceError("ERR_CHECKPOINT_ID_REQUIRED", "checkpoint_id is required.", status=400)
+            return svc.preview_checkpoint_diff(checkpoint_id)
+
+        if name == "agentrail_checkpoint_rollback":
+            checkpoint_id = str(args.get("checkpoint_id", "")).strip()
+            if not checkpoint_id:
+                raise ServiceError("ERR_CHECKPOINT_ID_REQUIRED", "checkpoint_id is required.", status=400)
+            return svc.restore_checkpoint(checkpoint_id, dry_run=bool(args.get("dry_run", False)))
+
+        if name == "agentrail_recover_journal":
+            return svc.recover_journals()
 
         raise ServiceError("ERR_UNKNOWN_TOOL", f"Unknown tool '{name}'.", status=404)
 

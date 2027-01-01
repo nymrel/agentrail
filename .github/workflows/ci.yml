@@ -10,56 +10,53 @@ permissions:
   contents: read
 
 jobs:
-  python-3-11:
-    name: Python 3.11 (unittest)
-    runs-on: ubuntu-latest
+  python-matrix:
+    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install editable package (zero dependencies)
+        shell: bash
         run: python -m pip install --no-deps -e .
 
       - name: Verify console entrypoints
+        shell: bash
         run: |
           agentrail --help
           agentrail-server --help
           agentrail-mcp --help
 
-      - name: Run Python unittest suite
+      - name: Run Python unittest suite (50+ tests incl. WAL crash recovery & MCP)
+        shell: bash
         run: python -B -m unittest discover -s tests -v
 
-  python-3-12-benchmark:
-    name: Python 3.12 (unittest + benchmark)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install editable package (zero dependencies)
-        run: python -m pip install --no-deps -e .
-
-      - name: Run Python unittest suite
-        run: python -B -m unittest discover -s tests -v
-
-      - name: Run reproducible zero-dependency benchmark
+      - name: Run reproducible Python benchmark & safety gauntlet
+        if: matrix.python-version == '3.12'
+        shell: bash
         run: python -B benchmarks/run_benchmark.py --iterations 200
 
-  node-22-sdk:
-    name: Node 22 ESM SDK E2E + JS syntax check
-    runs-on: ubuntu-latest
+  node-matrix:
+    name: Node 22 ESM SDK, WorkspaceRail, MCP & Demo on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.12 (for cross-runtime E2E & Merkle parity)
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -69,29 +66,49 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Check JavaScript syntax (SDK, Web Studio, Playground, Tests)
+      - name: Check JavaScript syntax (SDK, WorkspaceRail, Node MCP, Demo, Benchmarks, Web Studio, Playground)
+        shell: bash
         run: |
           node --check sdk/node/agentrail-client.mjs
+          node --check sdk/node/workspace-rail.mjs
+          node --check sdk/node/agentrail-mcp.mjs
+          node --check examples/demo-rollback.mjs
+          node --check benchmarks/run-benchmark.mjs
           node --check agentrail_app/web/app.js
+          node --check agentrail_app/web/pager.js
           node --check tests/test_node_sdk.mjs
-          python3 - <<'PY'
-          import pathlib, re, subprocess, tempfile
+          node --check tests/test_workspace_rail.mjs
+          python - <<'PY'
+          import os, pathlib, re, subprocess, tempfile
 
           html = pathlib.Path("docs/index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.DOTALL | re.IGNORECASE)
           assert scripts, "No inline <script> found in docs/index.html"
-          for idx, body in enumerate(scripts):
-              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=True) as tf:
-                  tf.write(body)
-                  tf.flush()
-                  subprocess.run(["node", "--check", tf.name], check=True)
+          for body in scripts:
+              fd, name = tempfile.mkstemp(suffix=".js")
+              try:
+                  with os.fdopen(fd, "w", encoding="utf-8") as tf:
+                      tf.write(body)
+                  subprocess.run(["node", "--check", name], check=True)
+              finally:
+                  if os.path.exists(name):
+                      os.unlink(name)
           print(f"PASS: Verified {len(scripts)} inline script block(s) in docs/index.html")
           PY
 
-      - name: Run Node 22 ESM SDK E2E & cross-runtime RFC 6962 Merkle tests
+      - name: Run Node 22 SDK, WorkspaceRail, WAL Crash-Recovery, Node MCP & Cross-Runtime Merkle tests
+        shell: bash
         env:
-          AGENTRAIL_PYTHON: python3
-        run: node --test tests/test_node_sdk.mjs
+          AGENTRAIL_PYTHON: python
+        run: node --test tests/test_node_sdk.mjs tests/test_workspace_rail.mjs
+
+      - name: Run 1-command interactive rollback demo
+        shell: bash
+        run: node examples/demo-rollback.mjs
+
+      - name: Run reproducible Node workspace benchmark
+        shell: bash
+        run: node benchmarks/run-benchmark.mjs --iterations 60
 
   hygiene-and-zero-cdn:
     name: Air-gapped Zero-CDN & Leak Hygiene Check

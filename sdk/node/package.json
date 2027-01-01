@@ -5,8 +5,13 @@
   "license": "Apache-2.0",
   "type": "module",
   "main": "./agentrail-client.mjs",
+  "bin": {
+    "agentrail-mcp-node": "./agentrail-mcp.mjs"
+  },
   "exports": {
-    ".": "./agentrail-client.mjs"
+    ".": "./agentrail-client.mjs",
+    "./workspace": "./workspace-rail.mjs",
+    "./mcp": "./agentrail-mcp.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

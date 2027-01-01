@@ -32,7 +32,7 @@ from .merkle import (
 from .policy import PermitContract, PolicyEngine, SecretExfiltrationGuard
 from .saas_branch import SYNTHETIC_TAGS, SaaSBranchEngine, SaaSBranchError
 
-AGENTRAIL_VERSION = "0.1.0"
+AGENTRAIL_VERSION = "1.0.0"
 RECEIPT_SCHEMA = "nymrel.action-receipt.v1"
 BUNDLE_SCHEMA = "nymrel.agentrail-bundle.v1"
 
@@ -96,7 +96,8 @@ class AgentRailService:
             conn=self._conn,
             secret_guard=self.secret_guard,
         )
-        self.cow_files.ensure_sample_workspace()
+        if workspace_dir is None:
+            self.cow_files.ensure_sample_workspace()
 
         self.saas = SaaSBranchEngine(self._conn)
         self.gates = HumanGateManager(self._conn, secret_guard=self.secret_guard)
@@ -107,6 +108,24 @@ class AgentRailService:
             data_provider=self._fastpath_data_provider,
             secret_guard=self.secret_guard,
         )
+        self.startup_recoveries: list[dict[str, Any]] = []
+        self._replay_startup_recovery()
+
+    def _replay_startup_recovery(self) -> None:
+        """Automatically recover any incomplete WAL crash-recovery journals on boot."""
+        recovered = self.cow_files.recover_incomplete_journals()
+        for item in recovered:
+            receipt_meta = self._emit_receipt(
+                action_type="cow.crash_recovery",
+                status=item["recovery_state"],
+                branch_id=item["ref_id"] if item["kind"].startswith("branch_") else None,
+                summary=(
+                    f"Recovered interrupted {item['kind']} journal '{item['journal_id']}' "
+                    f"(tree_hash_verified={item['tree_hash_verified']})"
+                ),
+                details=item,
+            )
+            self.startup_recoveries.append({**item, **receipt_meta})
 
     def __enter__(self) -> "AgentRailService":
         return self
@@ -376,6 +395,8 @@ class AgentRailService:
                 "wal_mode": wal_mode,
                 "merkle_root": self.merkle_log.root(),
                 "receipt_count": self.merkle_log.size,
+                "checkpoint_count": len(self.cow_files.list_checkpoints()),
+                "startup_recoveries": len(self.startup_recoveries),
                 **SYNTHETIC_TAGS,
             }
 
@@ -396,6 +417,7 @@ class AgentRailService:
                 "workspace": {
                     "tree_hash": tree_hash,
                     "files": self.cow_files.list_workspace_files(),
+                    "checkpoints": self.cow_files.list_checkpoints(),
                 },
                 "gates": self.gates.list_gates(),
                 "fastpath_routines": self.fastpath.list_routines(),
@@ -915,6 +937,106 @@ class AgentRailService:
                 "files": file_undo,
                 **receipt_meta,
                 **SYNTHETIC_TAGS,
+            }
+
+    # ------------------------------------------------------------------
+    # Transactional Workspace Checkpoints & Crash-Recovery Replay
+    # ------------------------------------------------------------------
+
+    def create_checkpoint(self, label: str = "") -> dict[str, Any]:
+        with self._lock:
+            try:
+                chk = self.cow_files.create_checkpoint(label=label)
+            except CoWFileError as exc:
+                raise ServiceError(exc.code, exc.message, status=exc.status, details=exc.details) from exc
+
+            receipt_meta = self._emit_receipt(
+                action_type="checkpoint.create",
+                status="CAPTURED",
+                summary=(
+                    f"Captured workspace checkpoint '{chk['checkpoint_id']}' "
+                    f"({chk['file_count']} files, tree={chk['tree_hash'][:16]}...)"
+                ),
+                details={
+                    "checkpoint_id": chk["checkpoint_id"],
+                    "label": chk["label"],
+                    "tree_hash": chk["tree_hash"],
+                    "file_count": chk["file_count"],
+                    "total_bytes": chk["total_bytes"],
+                    "new_blobs_written": chk["new_blobs_written"],
+                    "reused_blobs": chk["reused_blobs"],
+                },
+            )
+            return {**chk, **receipt_meta}
+
+    def list_checkpoints(self) -> dict[str, Any]:
+        with self._lock:
+            items = self.cow_files.list_checkpoints()
+            return {"count": len(items), "checkpoints": items}
+
+    def preview_checkpoint_diff(self, checkpoint_id: str) -> dict[str, Any]:
+        with self._lock:
+            try:
+                return self.cow_files.preview_checkpoint_diff(checkpoint_id)
+            except CoWFileError as exc:
+                raise ServiceError(exc.code, exc.message, status=exc.status, details=exc.details) from exc
+
+    def restore_checkpoint(self, checkpoint_id: str, *, dry_run: bool = False) -> dict[str, Any]:
+        with self._lock:
+            try:
+                res = self.cow_files.restore_checkpoint(checkpoint_id, dry_run=dry_run)
+            except CoWFileError as exc:
+                raise ServiceError(exc.code, exc.message, status=exc.status, details=exc.details) from exc
+
+            if dry_run:
+                return res
+
+            receipt_meta = self._emit_receipt(
+                action_type="checkpoint.rollback",
+                status="ROLLED_BACK" if res["tree_hash_verified"] else "FAILED",
+                summary=(
+                    f"Rolled back workspace to checkpoint '{checkpoint_id}' "
+                    f"(restored={len(res['restored_files'])}, deleted={len(res['deleted_extra'])}, "
+                    f"verified={res['tree_hash_verified']})"
+                ),
+                details={
+                    "checkpoint_id": checkpoint_id,
+                    "journal_id": res["journal_id"],
+                    "pre_rollback_tree_hash": res["pre_rollback_tree_hash"],
+                    "restored_tree_hash": res["restored_tree_hash"],
+                    "expected_tree_hash": res["expected_tree_hash"],
+                    "tree_hash_verified": res["tree_hash_verified"],
+                    "restored_count": len(res["restored_files"]),
+                    "deleted_extra_count": len(res["deleted_extra"]),
+                },
+            )
+            return {**res, **receipt_meta}
+
+    def recover_journals(self) -> dict[str, Any]:
+        with self._lock:
+            try:
+                recovered = self.cow_files.recover_incomplete_journals()
+            except CoWFileError as exc:
+                raise ServiceError(exc.code, exc.message, status=exc.status, details=exc.details) from exc
+
+            receipted: list[dict[str, Any]] = []
+            for item in recovered:
+                receipt_meta = self._emit_receipt(
+                    action_type="cow.crash_recovery",
+                    status=item["recovery_state"],
+                    branch_id=item["ref_id"] if item["kind"].startswith("branch_") else None,
+                    summary=(
+                        f"Replayed interrupted {item['kind']} journal '{item['journal_id']}' "
+                        f"(verified={item['tree_hash_verified']})"
+                    ),
+                    details=item,
+                )
+                receipted.append({**item, **receipt_meta})
+            return {
+                "recovered_count": len(receipted),
+                "recovered": receipted,
+                "startup_recoveries": list(self.startup_recoveries),
+                "active_journals": self.cow_files.list_journals(active_only=True),
             }
 
     def compile_and_race_fastpath(self, preset_id: str = "saas_ops_triage") -> dict[str, Any]:

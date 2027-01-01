@@ -644,6 +644,10 @@ class AgentRailRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, svc.export_bundle())
             return
 
+        if path == "/api/checkpoints":
+            self._send_json(200, svc.list_checkpoints())
+            return
+
         # Dynamic GET segments
         parts = [urllib.parse.unquote(seg) for seg in path.strip("/").split("/") if seg]
 
@@ -657,6 +661,11 @@ class AgentRailRequestHandler(BaseHTTPRequestHandler):
             if action == "bundle":
                 self._send_json(200, svc.export_bundle(branch_id=branch_id))
                 return
+
+        # GET /api/checkpoints/{id}/diff
+        if len(parts) == 4 and parts[0] == "api" and parts[1] == "checkpoints" and parts[3] == "diff":
+            self._send_json(200, svc.preview_checkpoint_diff(parts[2]))
+            return
 
         # GET /api/human-gate/{token}
         if len(parts) == 3 and parts[0] == "api" and parts[1] == "human-gate":
@@ -689,6 +698,15 @@ class AgentRailRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/reset":
             self._send_json(200, svc.reset())
+            return
+
+        if path == "/api/checkpoints":
+            label = str(body.get("label", ""))
+            self._send_json(200, svc.create_checkpoint(label=label))
+            return
+
+        if path == "/api/recovery/replay":
+            self._send_json(200, svc.recover_journals())
             return
 
         if path == "/api/policy/check":
@@ -820,6 +838,12 @@ class AgentRailRequestHandler(BaseHTTPRequestHandler):
             if action == "undo":
                 self._send_json(200, svc.undo_branch(branch_id))
                 return
+
+        # POST /api/checkpoints/{id}/rollback
+        if len(parts) == 4 and parts[0] == "api" and parts[1] == "checkpoints" and parts[3] == "rollback":
+            dry_run = bool(body.get("dry_run", False))
+            self._send_json(200, svc.restore_checkpoint(parts[2], dry_run=dry_run))
+            return
 
         # POST /api/human-gate/{token}/resolve
         if len(parts) == 4 and parts[0] == "api" and parts[1] == "human-gate" and parts[3] == "resolve":

@@ -157,6 +157,31 @@ def run_benchmark(iterations: int = 200) -> dict[str, Any]:
             )
 
             # ------------------------------------------------------------------
+            # 4b. Direct Workspace Checkpoint -> Corrupt -> Dry-Run Diff -> Rollback
+            # ------------------------------------------------------------------
+            t_chk0 = time.perf_counter()
+            chk = svc.create_checkpoint(label="bench_golden")
+            chk_ms = round((time.perf_counter() - t_chk0) * 1000.0, 3)
+
+            (svc.workspace_dir / "incidents/tkt_4012_notes.md").write_text("# CORRUPTED\n", encoding="utf-8")
+            (svc.workspace_dir / "rogue_temp.txt").write_text("rogue\n", encoding="utf-8")
+
+            t_cdiff0 = time.perf_counter()
+            chk_diff = svc.preview_checkpoint_diff(chk["checkpoint_id"])
+            chk_diff_ms = round((time.perf_counter() - t_cdiff0) * 1000.0, 3)
+
+            t_crb0 = time.perf_counter()
+            chk_rb = svc.restore_checkpoint(chk["checkpoint_id"])
+            chk_rb_ms = round((time.perf_counter() - t_crb0) * 1000.0, 3)
+
+            checkpoint_ok = (
+                not chk_diff["clean"]
+                and chk_diff["changed_file_count"] == 2
+                and chk_rb["tree_hash_verified"]
+                and chk_rb["restored_tree_hash"] == chk["tree_hash"]
+            )
+
+            # ------------------------------------------------------------------
             # 5. TraceForge <1ms Fast Path Compilation + Throughput + Breakers
             # ------------------------------------------------------------------
             t_fp0 = time.perf_counter()
@@ -234,6 +259,7 @@ def run_benchmark(iterations: int = 200) -> dict[str, Any]:
                 and secret_echo_leaks == 0
                 and approved["status"] == "APPROVED"
                 and undo_ok
+                and checkpoint_ok
                 and breaker_passed == len(breaker_specs)
                 and merkle_verified_count == len(all_entries)
                 and len(all_entries) > 0
@@ -252,6 +278,9 @@ def run_benchmark(iterations: int = 200) -> dict[str, Any]:
                     "stage_saas_and_cow": stage_ms,
                     "commit_2pc_and_cow": commit_ms,
                     "undorail_rollback": undo_ms,
+                    "workspace_checkpoint": chk_ms,
+                    "workspace_dry_run_diff": chk_diff_ms,
+                    "workspace_checkpoint_rollback": chk_rb_ms,
                     "fastpath_compile_and_shadow_race": compile_ms,
                     "merkle_full_tree_audit": merkle_audit_ms,
                 },
@@ -312,6 +341,10 @@ def main() -> int:
         print(f"| Stage 6-step Multi-SaaS + CoW Local File | `{tm['stage_saas_and_cow']} ms` |")
         print(f"| 2-Phase CAS Commit + CoW Materialize | `{tm['commit_2pc_and_cow']} ms` |")
         print(f"| 1-Click UndoRail + CoW Tree Hash Restore | `{tm['undorail_rollback']} ms` |")
+        print(
+            f"| Workspace Checkpoint / Dry-Run Diff / Atomic Rollback | "
+            f"`{tm['workspace_checkpoint']} ms` / `{tm['workspace_dry_run_diff']} ms` / `{tm['workspace_checkpoint_rollback']} ms` |"
+        )
         print(f"| TraceForge Compile + Shadow-Race Parity | `{tm['fastpath_compile_and_shadow_race']} ms` |")
         print(
             f"| Fast-Path Pure Executor ({result['iterations']} runs) | "

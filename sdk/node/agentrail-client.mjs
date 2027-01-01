@@ -509,6 +509,34 @@ export class AgentRailClient {
     }
     return this._request("/api/bundle");
   }
+
+  createCheckpoint(payload = {}) {
+    return this._request("/api/checkpoints", { method: "POST", body: payload });
+  }
+
+  listCheckpoints() {
+    return this._request("/api/checkpoints");
+  }
+
+  previewCheckpointDiff(checkpointIdOrOpts) {
+    const { id } = resolveIdAndPayload(checkpointIdOrOpts, undefined, ["checkpoint_id", "checkpointId"]);
+    return this._request(`/api/checkpoints/${encodeURIComponent(id)}/diff`);
+  }
+
+  rollbackCheckpoint(checkpointIdOrPayload, maybePayload = undefined) {
+    const { id, payload } = resolveIdAndPayload(checkpointIdOrPayload, maybePayload, [
+      "checkpoint_id",
+      "checkpointId",
+    ]);
+    return this._request(`/api/checkpoints/${encodeURIComponent(id)}/rollback`, {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  recoverJournals() {
+    return this._request("/api/recovery/replay", { method: "POST", body: {} });
+  }
 }
 
 export default AgentRailClient;

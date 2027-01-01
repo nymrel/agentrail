@@ -2,7 +2,11 @@
 
 Subcommands:
   agentrail serve [--host 127.0.0.1] [--port 4314] [--data-dir ...]
-  agentrail mcp [--data-dir ...]
+  agentrail mcp [--data-dir ...] [--workspace-dir ...]
+  agentrail checkpoint [--label ...] [--data-dir ...] [--workspace-dir ...] [--json]
+  agentrail diff <checkpoint_id> [--data-dir ...] [--workspace-dir ...] [--json]
+  agentrail rollback <checkpoint_id> [--dry-run] [--data-dir ...] [--workspace-dir ...] [--json]
+  agentrail recover [--data-dir ...] [--workspace-dir ...] [--json]
   agentrail benchmark [--iterations 200] [--json]
   agentrail verify [--data-dir ...] [--bundle FILE] [--json]
 """
@@ -203,6 +207,30 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_verify.add_argument("--bundle", default=None, help="Path to exported bundle or single proof JSON file")
     p_verify.add_argument("--json", action="store_true", help="Emit JSON report")
 
+    p_chk = sub.add_parser("checkpoint", help="Capture a SHA-256 transactional workspace checkpoint")
+    p_chk.add_argument("--label", default="", help="Optional human-readable checkpoint label")
+    p_chk.add_argument("--data-dir", default=None, help="Directory for SQLite WAL state and CoW object store")
+    p_chk.add_argument("--workspace-dir", default=None, help="Workspace directory to checkpoint")
+    p_chk.add_argument("--json", action="store_true", help="Emit JSON report")
+
+    p_diff = sub.add_parser("diff", help="Dry-run unified diff preview against a saved checkpoint")
+    p_diff.add_argument("checkpoint_id", help="Checkpoint ID to diff against live workspace")
+    p_diff.add_argument("--data-dir", default=None, help="Directory for SQLite WAL state and CoW object store")
+    p_diff.add_argument("--workspace-dir", default=None, help="Workspace directory")
+    p_diff.add_argument("--json", action="store_true", help="Emit JSON report")
+
+    p_rb = sub.add_parser("rollback", help="Atomically roll back workspace to a saved checkpoint")
+    p_rb.add_argument("checkpoint_id", help="Checkpoint ID to restore")
+    p_rb.add_argument("--dry-run", action="store_true", help="Preview changes with zero disk writes")
+    p_rb.add_argument("--data-dir", default=None, help="Directory for SQLite WAL state and CoW object store")
+    p_rb.add_argument("--workspace-dir", default=None, help="Workspace directory")
+    p_rb.add_argument("--json", action="store_true", help="Emit JSON report")
+
+    p_rec = sub.add_parser("recover", help="Replay any incomplete crash-recovery WAL journals")
+    p_rec.add_argument("--data-dir", default=None, help="Directory for SQLite WAL state and CoW object store")
+    p_rec.add_argument("--workspace-dir", default=None, help="Workspace directory")
+    p_rec.add_argument("--json", action="store_true", help="Emit JSON report")
+
     return parser
 
 
@@ -236,6 +264,59 @@ def main(argv: list[str] | None = None) -> int:
             return _verify_bundle_file(Path(args.bundle), as_json=bool(args.json))
         resolved_data = Path(args.data_dir or os.environ.get("AGENTRAIL_DATA_DIR") or ".agentrail-data")
         return _verify_data_dir(resolved_data, as_json=bool(args.json))
+
+    if args.command in ("checkpoint", "diff", "rollback", "recover"):
+        resolved_data = Path(args.data_dir or os.environ.get("AGENTRAIL_DATA_DIR") or ".agentrail-data")
+        resolved_ws = Path(args.workspace_dir) if args.workspace_dir else None
+        svc = AgentRailService(resolved_data, workspace_dir=resolved_ws)
+        try:
+            if args.command == "checkpoint":
+                res = svc.create_checkpoint(label=args.label)
+                if args.json:
+                    print(json.dumps(res, indent=2))
+                else:
+                    print(
+                        f"[CHECKPOINT] {res['checkpoint_id']} ({res['file_count']} files, "
+                        f"tree={res['tree_hash'][:16]}..., root={res['merkle_root'][:16]}...)"
+                    )
+                return 0
+            if args.command == "diff":
+                res = svc.preview_checkpoint_diff(args.checkpoint_id)
+                if args.json:
+                    print(json.dumps(res, indent=2))
+                else:
+                    print(
+                        f"[DIFF] {res['checkpoint_id']} clean={res['clean']} "
+                        f"changed={res['changed_file_count']} (+{res['added_lines']}/-{res['removed_lines']})"
+                    )
+                    for d in res["diffs"]:
+                        if d["unified_diff"]:
+                            print(d["unified_diff"])
+                return 0
+            if args.command == "rollback":
+                res = svc.restore_checkpoint(args.checkpoint_id, dry_run=bool(args.dry_run))
+                if args.json:
+                    print(json.dumps(res, indent=2))
+                else:
+                    if args.dry_run:
+                        print(f"[DRY-RUN] {res['checkpoint_id']} would touch {res['changed_file_count']} file(s)")
+                    else:
+                        print(
+                            f"[ROLLBACK] {res['checkpoint_id']} verified={res['tree_hash_verified']} "
+                            f"restored={len(res['restored_files'])} deleted={len(res['deleted_extra'])} "
+                            f"tree={res['restored_tree_hash'][:16]}..."
+                        )
+                return 0 if (args.dry_run or res.get("tree_hash_verified")) else 1
+            if args.command == "recover":
+                res = svc.recover_journals()
+                if args.json:
+                    print(json.dumps(res, indent=2))
+                else:
+                    total = res["recovered_count"] + len(res["startup_recoveries"])
+                    print(f"[RECOVER] {total} crash-recovery journal(s) replayed cleanly.")
+                return 0
+        finally:
+            svc.close()
 
     parser.print_help()
     return 0

@@ -47,6 +47,10 @@
     "agentrail_commit",
     "agentrail_undo",
     "agentrail_compile_fastpath",
-    "agentrail_verify_merkle_proof"
+    "agentrail_verify_merkle_proof",
+    "agentrail_checkpoint_create",
+    "agentrail_checkpoint_diff",
+    "agentrail_checkpoint_rollback",
+    "agentrail_recover_journal"
   ]
 }

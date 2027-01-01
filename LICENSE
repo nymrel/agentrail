@@ -177,10 +177,10 @@
       the brackets!)  The text should be enclosed in the appropriate
       comment syntax for the file format. We also recommend that a
       file name or class name and description of their purpose be
-      included on the same page as the copyright notice for the same
-      printed page as the copyright notice for the same printed page.
+      included on the same "printed page" as the copyright notice for easier
+      identification within third-party archives.
 
-   Copyright 2026 Nymrel / JalenBuilds LLC
+   Copyright [yyyy] [name of copyright owner]
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.

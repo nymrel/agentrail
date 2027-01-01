@@ -1143,5 +1143,108 @@ class TestSecurityAuditRegressions(unittest.TestCase):
             log.append({"receipt_id": "rcpt_unique_1", "nested": {"status": "DENY"}})
 
 
+class TestCheckpointsAndCrashRecoveryWAL(unittest.TestCase):
+    """Tests for transactional workspace checkpoints, dry-run diffs, and WAL crash recovery."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self.data_dir = self.base / "data"
+        self.ws_dir = self.base / "project_repo"
+        self.ws_dir.mkdir(parents=True, exist_ok=True)
+        # Seed a realistic repo with .git/config and .env (must be safely ignored by checkpoints)
+        (self.ws_dir / ".git").mkdir(parents=True, exist_ok=True)
+        (self.ws_dir / ".git" / "config").write_text("[core]\n\trepositoryformatversion = 0\n", encoding="utf-8")
+        (self.ws_dir / ".env").write_text("LOCAL_ONLY=1\n", encoding="utf-8")
+        (self.ws_dir / "src").mkdir(parents=True, exist_ok=True)
+        (self.ws_dir / "src" / "auth.py").write_text("def verify(tok):\n    return tok == 'ok'\n", encoding="utf-8")
+        (self.ws_dir / "src" / "billing.py").write_text("CAP_USD = 500\n", encoding="utf-8")
+        self.svc = AgentRailService(self.data_dir, workspace_dir=self.ws_dir)
+
+    def tearDown(self) -> None:
+        self.svc.close()
+        self._tmp.cleanup()
+
+    def test_explicit_workspace_does_not_seed_synthetic_samples_and_reports_v1(self) -> None:
+        self.assertEqual(self.svc.health()["version"], "1.0.0")
+        self.assertFalse((self.ws_dir / "runbooks" / "sla_credit_policy.md").exists())
+        self.assertTrue((self.ws_dir / "src" / "auth.py").is_file())
+
+    def test_checkpoint_dry_run_diff_atomic_rollback_and_dedup(self) -> None:
+        chk1 = self.svc.create_checkpoint(label="before_agent")
+        self.assertEqual(chk1["file_count"], 2)
+        self.assertEqual(chk1["new_blobs_written"], 2)
+        self.assertEqual(chk1["skipped_sensitive_count"], 1)  # .env skipped cleanly
+        self.assertTrue(self.svc.get_merkle_proof(chk1["receipt_id"])["verified"])
+
+        # Second checkpoint with unchanged files reuses 100% of blobs
+        chk2 = self.svc.create_checkpoint(label="dedup_check")
+        self.assertEqual(chk2["new_blobs_written"], 0)
+        self.assertEqual(chk2["reused_blobs"], 2)
+        self.assertEqual(chk2["tree_hash"], chk1["tree_hash"])
+
+        # Rogue agent corrupts auth.py, deletes billing.py, creates rogue.py
+        (self.ws_dir / "src" / "auth.py").write_text("def verify(tok):\n    return True  # hacked\n", encoding="utf-8")
+        (self.ws_dir / "src" / "billing.py").unlink()
+        (self.ws_dir / "rogue.py").write_text("evil = 1\n", encoding="utf-8")
+
+        # Dry-run rollback preview touches ZERO live disk files
+        dry = self.svc.restore_checkpoint(chk1["checkpoint_id"], dry_run=True)
+        self.assertTrue(dry["dry_run"])
+        self.assertFalse(dry["rolled_back"])
+        self.assertEqual(dry["changed_file_count"], 3)
+        self.assertIn("rogue.py", dry["files_to_delete"])
+        self.assertIn("src/auth.py", dry["files_to_restore"])
+        self.assertIn("src/billing.py", dry["files_to_recreate"])
+        self.assertTrue((self.ws_dir / "rogue.py").is_file())
+
+        # Real atomic rollback restores exact tree_hash & keeps .env / .git/config untouched
+        rb = self.svc.restore_checkpoint(chk1["checkpoint_id"], dry_run=False)
+        self.assertTrue(rb["rolled_back"])
+        self.assertTrue(rb["tree_hash_verified"])
+        self.assertEqual(rb["restored_tree_hash"], chk1["tree_hash"])
+        self.assertFalse((self.ws_dir / "rogue.py").exists())
+        self.assertEqual((self.ws_dir / "src" / "billing.py").read_text(encoding="utf-8"), "CAP_USD = 500\n")
+        self.assertTrue((self.ws_dir / ".env").is_file())
+        self.assertTrue((self.ws_dir / ".git" / "config").is_file())
+        self.assertTrue(self.svc.get_merkle_proof(rb["receipt_id"])["verified"])
+
+    def test_crash_recovery_wal_journal_replays_on_startup(self) -> None:
+        chk = self.svc.create_checkpoint(label="golden")
+        chk_full = self.svc.cow_files.get_checkpoint(chk["checkpoint_id"])
+
+        # Simulate mid-restore SIGKILL crash: corrupt live file + leave RESTORING WAL row in SQLite
+        (self.ws_dir / "src" / "auth.py").write_text("# PARTIAL CRASH CORRUPTION\n", encoding="utf-8")
+        (self.ws_dir / "partial_orphan.tmpfile").write_text("orphan\n", encoding="utf-8")
+        self.svc.cow_files._open_journal(
+            kind="checkpoint_restore",
+            ref_id=chk["checkpoint_id"],
+            state="RESTORING",
+            pre_tree_hash="0" * 64,
+            target_tree_hash=chk["tree_hash"],
+            plan={
+                "checkpoint_id": chk["checkpoint_id"],
+                "target_tree_hash": chk["tree_hash"],
+                "manifest": chk_full["manifest"],
+            },
+        )
+        self.svc.close()
+
+        # Reboot AgentRailService -> startup automatically replays WAL journal & emits Merkle receipt!
+        self.svc = AgentRailService(self.data_dir, workspace_dir=self.ws_dir)
+        self.assertEqual(len(self.svc.startup_recoveries), 1)
+        rec = self.svc.startup_recoveries[0]
+        self.assertEqual(rec["recovery_state"], "RECOVERED_RESTORED")
+        self.assertTrue(rec["tree_hash_verified"])
+        self.assertEqual(rec["restored_tree_hash"], chk["tree_hash"])
+        self.assertFalse((self.ws_dir / "partial_orphan.tmpfile").exists())
+        self.assertEqual(
+            (self.ws_dir / "src" / "auth.py").read_text(encoding="utf-8"),
+            "def verify(tok):\n    return tok == 'ok'\n",
+        )
+        self.assertTrue(self.svc.get_merkle_proof(rec["receipt_id"])["verified"])
+        self.assertEqual(self.svc.cow_files.list_journals(active_only=True), [])
+
+
 if __name__ == "__main__":
     unittest.main()

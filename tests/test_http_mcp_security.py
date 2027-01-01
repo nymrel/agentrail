@@ -464,6 +464,28 @@ class TestHTTPServerSecurityAndRoutes(unittest.TestCase):
         self.assertEqual(st_b2, 200)
         self.assertEqual(json.loads(raw_b2.decode("utf-8"))["branch_id"], branch_id)
 
+        # 9. Workspace checkpoint, dry-run diff, rollback & crash-recovery replay HTTP endpoints
+        st_ck, _, raw_ck = self._http("POST", "/api/checkpoints", body={"label": "http_test"})
+        self.assertEqual(st_ck, 200)
+        chk_id = json.loads(raw_ck.decode("utf-8"))["checkpoint_id"]
+
+        st_ckl, _, raw_ckl = self._http("GET", "/api/checkpoints")
+        self.assertEqual(st_ckl, 200)
+        self.assertGreaterEqual(json.loads(raw_ckl.decode("utf-8"))["count"], 1)
+
+        (self.service.workspace_dir / "incidents" / "tkt_4012_notes.md").write_text("# corrupted\n", encoding="utf-8")
+        st_cd, _, raw_cd = self._http("GET", f"/api/checkpoints/{chk_id}/diff")
+        self.assertEqual(st_cd, 200)
+        self.assertFalse(json.loads(raw_cd.decode("utf-8"))["clean"])
+
+        st_crb, _, raw_crb = self._http("POST", f"/api/checkpoints/{chk_id}/rollback", body={"dry_run": False})
+        self.assertEqual(st_crb, 200)
+        self.assertTrue(json.loads(raw_crb.decode("utf-8"))["tree_hash_verified"])
+
+        st_rec, _, raw_rec = self._http("POST", "/api/recovery/replay", body={})
+        self.assertEqual(st_rec, 200)
+        self.assertEqual(json.loads(raw_rec.decode("utf-8"))["active_journals"], [])
+
     def test_09_drift_rebase_and_fault_injection_routes(self) -> None:
         st, _, raw = self._http(
             "POST",
@@ -548,7 +570,7 @@ class TestMCPStdioSecurityAndTools(unittest.TestCase):
     def test_11_mcp_initialize_and_tools_list_matches_server_json_both_framings(self) -> None:
         manifest = json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))
         expected_tools = manifest["tools"]
-        self.assertEqual(len(expected_tools), 10)
+        self.assertEqual(len(expected_tools), 14)
         self.assertEqual([t["name"] for t in TOOL_DEFINITIONS], expected_tools)
 
         with tempfile.TemporaryDirectory(prefix="agentrail-mcp-init-") as tmp:
@@ -580,7 +602,7 @@ class TestMCPStdioSecurityAndTools(unittest.TestCase):
                 proc.stdin.flush()
                 resp3 = _read_mcp_content_length_response(proc.stdout)
                 self.assertEqual(resp3["id"], 3)
-                self.assertEqual(len(resp3["result"]["tools"]), 10)
+                self.assertEqual(len(resp3["result"]["tools"]), 14)
             finally:
                 if proc.stdin:
                     proc.stdin.close()
@@ -681,6 +703,23 @@ class TestMCPStdioSecurityAndTools(unittest.TestCase):
                 r_proof = call("agentrail_verify_merkle_proof", {"receipt_id": commit_rcpt})
                 self.assertFalse(r_proof["isError"])
                 self.assertTrue(r_proof["structuredContent"]["verified"])
+
+                # 7. Workspace checkpoint, dry-run diff, rollback & journal recovery via MCP
+                r_chk = call("agentrail_checkpoint_create", {"label": "mcp_chk"})
+                self.assertFalse(r_chk["isError"])
+                chk_id = r_chk["structuredContent"]["checkpoint_id"]
+
+                r_cdiff = call("agentrail_checkpoint_diff", {"checkpoint_id": chk_id})
+                self.assertFalse(r_cdiff["isError"])
+                self.assertTrue(r_cdiff["structuredContent"]["clean"])
+
+                r_crb = call("agentrail_checkpoint_rollback", {"checkpoint_id": chk_id, "dry_run": True})
+                self.assertFalse(r_crb["isError"])
+                self.assertTrue(r_crb["structuredContent"]["dry_run"])
+
+                r_rec = call("agentrail_recover_journal", {})
+                self.assertFalse(r_rec["isError"])
+                self.assertEqual(r_rec["structuredContent"]["active_journals"], [])
             finally:
                 if proc.stdin:
                     proc.stdin.close()
@@ -781,6 +820,30 @@ class TestMCPStdioSecurityAndTools(unittest.TestCase):
                 rc4 = cli_main(["benchmark", "--iterations", "15", "--json"])
             self.assertEqual(rc4, 0)
             self.assertTrue(json.loads(buf4.getvalue())["all_gates_passed"])
+
+            buf5 = io.StringIO()
+            with contextlib.redirect_stdout(buf5):
+                rc5 = cli_main(["checkpoint", "--data-dir", str(data_dir), "--label", "cli_chk", "--json"])
+            self.assertEqual(rc5, 0)
+            chk_id = json.loads(buf5.getvalue())["checkpoint_id"]
+
+            buf6 = io.StringIO()
+            with contextlib.redirect_stdout(buf6):
+                rc6 = cli_main(["diff", chk_id, "--data-dir", str(data_dir), "--json"])
+            self.assertEqual(rc6, 0)
+            self.assertTrue(json.loads(buf6.getvalue())["clean"])
+
+            buf7 = io.StringIO()
+            with contextlib.redirect_stdout(buf7):
+                rc7 = cli_main(["rollback", chk_id, "--data-dir", str(data_dir), "--json"])
+            self.assertEqual(rc7, 0)
+            self.assertTrue(json.loads(buf7.getvalue())["tree_hash_verified"])
+
+            buf8 = io.StringIO()
+            with contextlib.redirect_stdout(buf8):
+                rc8 = cli_main(["recover", "--data-dir", str(data_dir), "--json"])
+            self.assertEqual(rc8, 0)
+            self.assertEqual(json.loads(buf8.getvalue())["active_journals"], [])
 
 
 if __name__ == "__main__":
