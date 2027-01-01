@@ -181,33 +181,33 @@ node benchmarks/run-benchmark.mjs --iterations 60
 python3 -B benchmarks/run_benchmark.py --iterations 200
 ```
 
-### Node 24 Transactional Workspace Benchmark (`benchmarks/run-benchmark.mjs`, Windows x64 NTFS, `durability=atomic`)
+### Node Transactional Workspace Benchmark (`benchmarks/run-benchmark.mjs --iterations 60`)
 
-| Operation (`synthetic_fixture`, measured live via `performance.now()`) | p50 | p95 | p99 |
-| --- | --- | --- | --- |
-| Workspace Checkpoint (10 files, `4,062 B`, 60 runs) | **`3.241 ms`** | `3.976 ms` | `4.095 ms` |
-| Dry-Run Unified Diff Preview (4 changed files, 0 disk writes) | **`8.307 ms`** | `9.956 ms` | `10.028 ms` |
-| Atomic Multi-File Rollback + SHA-256 Tree Verify (10 files, 4 corrupted) | **`12.657 ms`** | `13.867 ms` | `14.711 ms` |
-| Offline RFC 6962 Merkle Inclusion Proof Verify | **`0.478 ms`** | `1.021 ms` | `1.111 ms` |
-| Workspace Checkpoint (50 files, `20,590 B`, 10 agent turns) | **`15.862 ms`** | `76.206 ms` | `76.206 ms` |
-| Atomic Rollback + SHA-256 Verify (50 files, 7 corrupted) | **`30.714 ms`** | `33.271 ms` | `36.408 ms` |
-| Crash-Recovery WAL Journal Replay (simulated mid-write crash) | **`17.487 ms`** | — | `tree_hash_verified=true` |
-| Content-Addressed Storage Dedup (50 files × 10 turns) | **`21,400 B`** (`68` blobs) | vs `205,900 B` naive | **`89.6%` storage saved** |
-| Adversarial Refusals & Merkle Proof Audit | **`3/3` blocked** (`0` secret echoes) | — | **`123/123` (`100%`) verified** |
+Measured live via `performance.now()` on **Linux (`ubuntu-latest`, Node v22.24.0, CI Run `53219084660`)** and **Windows (`win32 x64` NTFS, Node v24.20.0)** (`synthetic_fixture`, `durability=atomic`):
 
-*(Note: Windows NTFS real-time AV scanning adds ~2–3 ms per atomic `tmp -> rename`; Linux ext4 runners in GitHub Actions CI run even faster — see the live CI logs on every commit.)*
+| Operation | Linux `ubuntu-latest` (p50 / p95) | Windows NTFS (p50 / p95) |
+| --- | --- | --- |
+| Workspace Checkpoint (10 files, `4,062 B`, 60 runs) | **`0.401 ms`** / `1.218 ms` | **`3.241 ms`** / `3.976 ms` |
+| Dry-Run Unified Diff Preview (4 changed files, 0 disk writes) | **`0.348 ms`** / `0.651 ms` | **`8.307 ms`** / `9.956 ms` |
+| Atomic Multi-File Rollback + SHA-256 Tree Verify (10 files, 4 corrupted) | **`1.471 ms`** / `2.531 ms` | **`12.657 ms`** / `13.867 ms` |
+| Offline RFC 6962 Merkle Inclusion Proof Verify | **`0.194 ms`** / `0.758 ms` | **`0.478 ms`** / `1.021 ms` |
+| Workspace Checkpoint (50 files, `20,590 B`, 10 agent turns) | **`1.491 ms`** / `10.769 ms` | **`15.862 ms`** / `76.206 ms` |
+| Atomic Rollback + SHA-256 Verify (50 files, 7 corrupted) | **`3.114 ms`** / `4.452 ms` | **`30.714 ms`** / `33.271 ms` |
+| Crash-Recovery WAL Journal Replay (simulated mid-write crash) | **`1.834 ms`** (`verified=true`) | **`17.487 ms`** (`verified=true`) |
+| Content-Addressed Storage Dedup (50 files × 10 turns) | **`21,400 B`** (`68` blobs) vs `205,900 B` naive — **`89.6%` saved** | **`89.6%` saved** |
+| Adversarial Refusals & RFC 6962 Merkle Audit | **`3/3` blocked** (`0` secret echoes) · **`123/123` (`100%`) verified** | **`3/3` blocked · `123/123` verified** |
 
-### Python 3.12 Full 7-in-1 Runtime Benchmark (`benchmarks/run_benchmark.py --iterations 200`, Windows AMD64)
+### Python 3.12 Full 7-in-1 Runtime Benchmark (`benchmarks/run_benchmark.py --iterations 200`)
 
-| Metric (`synthetic_fixture`, SQLite WAL `synchronous=FULL`) | Measured Result |
-| --- | --- |
-| Stage 6-step Multi-SaaS + CoW Local File (`0` live writes) | `31.815 ms` |
-| 2-Phase CAS Commit + CoW Materialize / 1-Click UndoRail Restore | `24.579 ms` / `14.584 ms` |
-| Workspace Checkpoint / Dry-Run Diff / Atomic Rollback | `11.196 ms` / `5.596 ms` / `26.544 ms` |
-| TraceForge Pure Executor (200 runs, `$0.00 / 0 tokens`) | **p50 `0.1184 ms`** · p95 `0.1369 ms` · p99 `0.1422 ms` |
-| TraceForge E2E incl. SQLite WAL + RFC 6962 Merkle Leaf | **p50 `1.1873 ms`** · p95 `1.5549 ms` · p99 `1.7445 ms` |
-| Adversarial Refusals (secret zero-echo, `../.env`, SQL write, `auto_approve=True`) | **`4/4` blocked (`0` secret echoes)** |
-| Fast-Path Drift & Fail-Closed Breakers + RFC 6962 Full-Tree Audit | **`5/5` PASS · `218/218` (`100%`) leaves verified** |
+| Metric (`synthetic_fixture`, SQLite WAL `synchronous=FULL`) | Linux `ubuntu-latest` (Python 3.12.16) | Windows AMD64 (Python 3.12.14) |
+| --- | --- | --- |
+| Stage 6-step Multi-SaaS + CoW Local File (`0` live writes) | **`16.32 ms`** | `31.815 ms` |
+| 2-Phase CAS Commit + CoW Materialize / 1-Click UndoRail Restore | **`10.087 ms` / `5.44 ms`** | `24.579 ms` / `14.584 ms` |
+| Workspace Checkpoint / Dry-Run Diff / Atomic Rollback | **`4.015 ms` / `1.685 ms` / `9.102 ms`** | `11.196 ms` / `5.596 ms` / `26.544 ms` |
+| TraceForge Pure Executor (200 runs, `$0.00 / 0 tokens`) | **p50 `0.096 ms`** · p99 `0.1896 ms` | **p50 `0.1184 ms`** · p99 `0.1422 ms` |
+| TraceForge E2E incl. SQLite WAL + RFC 6962 Merkle Leaf | **p50 `0.9276 ms`** · p99 `2.0433 ms` | **p50 `1.1873 ms`** · p99 `1.7445 ms` |
+| Adversarial Refusals (secret zero-echo, `../.env`, SQL write, `auto_approve=True`) | **`4/4` blocked (`0` secret echoes)** | **`4/4` blocked (`0` secret echoes)** |
+| Fast-Path Drift & Fail-Closed Breakers + RFC 6962 Full-Tree Audit | **`5/5` PASS · `218/218` (`100%`) verified** | **`5/5` PASS · `218/218` (`100%`) verified** |
 
 ---
 
