@@ -10,6 +10,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const CONTRACT_VERSION = "nymrel.agentrail.v1";
+export const DEFAULT_BASE_URL = "http://127.0.0.1:4314";
 export const LEAF_PREFIX = Buffer.from([0x00]);
 export const NODE_PREFIX = Buffer.from([0x01]);
 export const EMPTY_TREE_ROOT = createHash("sha256").update(Buffer.alloc(0)).digest("hex");
@@ -314,7 +315,7 @@ export class AgentRailClient {
    * @param {{ baseUrl?: string, token?: string, timeoutMs?: number, fetchImpl?: typeof globalThis.fetch }} [options]
    */
   constructor(options = {}) {
-    const rawUrl = options.baseUrl || "http://127.0.0.1:4310";
+    const rawUrl = options.baseUrl || DEFAULT_BASE_URL;
     this.baseUrl = String(rawUrl).replace(/\/+$/, "");
     this.token = options.token || "";
     this.timeoutMs = Number.isFinite(options.timeoutMs) ? Number(options.timeoutMs) : 15000;

@@ -9,7 +9,7 @@
 
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import {
   AgentRailApiError,
   AgentRailClient,
+  DEFAULT_BASE_URL,
   verifyMerkleProofOffline,
 } from "../sdk/node/agentrail-client.mjs";
 
@@ -114,6 +115,20 @@ after(async () => {
   if (dataDir) {
     rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test("AgentRailClient defaults to http://127.0.0.1:4314 matching Python server DEFAULT_PORT", () => {
+  const defaultClient = new AgentRailClient();
+  assert.equal(DEFAULT_BASE_URL, "http://127.0.0.1:4314");
+  assert.equal(defaultClient.baseUrl, "http://127.0.0.1:4314");
+
+  const pythonBin = process.env.AGENTRAIL_PYTHON || "python3";
+  const pyPort = execFileSync(
+    pythonBin,
+    ["-B", "-c", "from agentrail_app.server import DEFAULT_PORT; print(DEFAULT_PORT)"],
+    { cwd: REPO_ROOT, encoding: "utf8" }
+  ).trim();
+  assert.equal(defaultClient.baseUrl, `http://127.0.0.1:${pyPort}`);
 });
 
 test("health and state endpoints respond cleanly on ephemeral port", async () => {
